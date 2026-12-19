@@ -1,0 +1,107 @@
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  background: transparent;
+  font-family: 'Rubik', 'Segoe UI', Arial, sans-serif;
+  color: var(--text, #fff);
+}
+body.bg-preview { background: #1a1b2e radial-gradient(circle at 30% 20%, #2b2d52, #12131f 70%); }
+body.design-pixel { font-family: 'Press Start 2P', 'Rubik', monospace; }
+body.design-pixel #info .title { font-size: 2.6vmin; }
+
+#stage { position: relative; width: 100%; height: 100%; box-sizing: border-box; padding: 3vmin; display: flex; gap: 4vmin; }
+#stage.layout-row { flex-direction: row; align-items: center; }
+#stage.layout-column { flex-direction: column; justify-content: center; }
+#stage.layout-column #graphic { width: 100%; flex: 1 1 auto; min-height: 0; }
+#stage.layout-row #graphic { height: 100%; flex: 0 0 auto; }
+
+#graphic { position: relative; display: flex; align-items: center; justify-content: center; }
+.dg-svg { width: 100%; height: 100%; overflow: visible; display: block; }
+
+#info { display: flex; flex-direction: column; gap: 1.2vmin; text-shadow: 0 2px 6px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.9); min-width: 0; }
+#stage.layout-column #info { order: -1; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1vmin 3vmin; }
+#info .title { font-weight: 800; font-size: 8vmin; line-height: 1.1; }
+#info .amount { font-weight: 700; font-size: 6.5vmin; white-space: nowrap; }
+#info .amount .target { opacity: .75; font-weight: 500; }
+#info .percent { font-weight: 800; font-size: 7vmin; color: #ffd54f; }
+#stage.layout-column #info .title { font-size: 7vmin; }
+#stage.layout-column #info .amount, #stage.layout-column #info .percent { font-size: 6vmin; }
+#info .breakdown { display: flex; flex-wrap: wrap; gap: .8vmin; font-size: 3.2vmin; }
+#stage.layout-column #info .breakdown { width: 100%; }
+#info .breakdown span { background: rgba(0,0,0,.45); border-radius: 99px; padding: .4vmin 1.6vmin; text-shadow: none; }
+.hidden { display: none !important; }
+
+/* Тост с последним донатом */
+#toast {
+  position: absolute; right: 3vmin; top: 3vmin; padding: 1.2vmin 2.4vmin; border-radius: 2vmin;
+  background: linear-gradient(135deg, #ff4081, #7c4dff); color: #fff; font-weight: 800; font-size: 4.5vmin;
+  box-shadow: 0 6px 20px rgba(0,0,0,.4); opacity: 0; transform: translateY(-20px) scale(.9); pointer-events: none;
+  transition: opacity .35s, transform .35s cubic-bezier(.34,1.56,.64,1); white-space: nowrap; z-index: 5;
+}
+#toast.show { opacity: 1; transform: none; }
+#toast small { font-weight: 500; opacity: .85; font-size: .7em; margin-left: .6em; }
+
+.pulse { animation: pulse .6s ease-out; }
+@keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+
+/* Конфетти при достижении цели */
+.confetti { position: fixed; top: -20px; width: 10px; height: 16px; z-index: 10; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* ---------- Анимации дизайнов ---------- */
+.dg-wave { animation: wave 2.6s linear infinite; }
+.dg-wave-slow { animation-duration: 4.2s; animation-direction: reverse; }
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-100px); } }
+
+.dg-bubbles circle { animation: rise 4s ease-in infinite; opacity: 0; }
+@keyframes rise {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(var(--rise, -100px)); opacity: 0; }
+}
+
+.dg-twinkle { animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+/* Конструктор и монеты: деталь падает сверху */
+.cn-brick { animation: drop .5s cubic-bezier(.3, 1.4, .6, 1) both; }
+@keyframes drop { from { transform: translateY(-60px); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+.cn-flag-cloth { transform-box: fill-box; transform-origin: left center; animation: flag 1s ease-in-out infinite alternate; }
+@keyframes flag { from { transform: scaleX(1) skewY(0); } to { transform: scaleX(.85) skewY(6deg); } }
+
+/* Ракета */
+.rk-shake { animation: shake .18s linear infinite alternate; }
+@keyframes shake { from { transform: translateY(-.8px); } to { transform: translateY(.8px); } }
+.rk-flame { transform-box: fill-box; transform-origin: right center; animation: flame .12s linear infinite alternate; }
+@keyframes flame { from { transform: scaleX(.75); } to { transform: scaleX(1.25); } }
+
+/* Цветок */
+.pl-leaf { transition: transform .7s cubic-bezier(.34, 1.56, .64, 1); }
+.pl-flower { transition: transform 1s cubic-bezier(.34, 1.56, .64, 1); }
+.pl-petals { animation: spin 14s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Батарея */
+.bt-bolt { animation: bolt 1.4s ease-in-out infinite; }
+@keyframes bolt { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* Пиксели */
+.px-beat { animation: beat .9s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6) drop-shadow(0 0 4px #ff1744); } }
+
+/* Неоновая полоса */
+.cl-track {
+  position: relative; width: 100%; height: 100%; max-height: 14vmin; min-height: 24px; align-self: center;
+  border-radius: 999px; background: rgba(0,0,0,.5); border: .5vmin solid rgba(255,255,255,.85);
+  box-shadow: 0 0 14px rgba(124,77,255,.6), inset 0 0 12px rgba(0,0,0,.6); overflow: hidden;
+}
+.cl-fill {
+  position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 999px; overflow: hidden;
+  background: linear-gradient(90deg, #00e5ff, #7c4dff 50%, #ff4081);
+  background-size: 200% 100%; animation: hue 4s linear infinite;
+  box-shadow: 0 0 20px #ff4081;
+}
+@keyframes hue { from { background-position: 0 0; } to { background-position: 200% 0; } }
+.cl-shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); background-size: 50% 100%; background-repeat: no-repeat; animation: shine 2.2s ease-in-out infinite; }
+@keyframes shine { from { background-position: -150% 0; } to { background-position: 250% 0; } }
+.cl-tick { position: absolute; top: 15%; bottom: 15%; width: 2px; background: rgba(255,255,255,.35); }

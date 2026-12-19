@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donate Goal — панель</title>
+<link rel="icon" href="/static/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap&subset=cyrillic">
+<style>
+  :root { --bg: #0f1020; --card: #1a1b33; --line: #2c2e52; --muted: #9a9cc4; --accent: #7c4dff; --accent2: #ff4081; --ok: #4caf50; --err: #ef5350; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: #fff; font: 15px/1.45 'Rubik', 'Segoe UI', sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(15,16,32,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; white-space: nowrap; }
+  header h1 span { color: var(--accent2); }
+  .summary { flex: 1; min-width: 260px; }
+  .summary .nums { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+  .bar { height: 10px; border-radius: 99px; background: #2a2b4a; overflow: hidden; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .6s; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+  section h2 { margin: 0 0 14px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  section h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  label > input, label > select { margin-top: 4px; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=number], input[type=password], input[type=datetime-local], input[type=url], select {
+    width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: #11122a; color: #fff;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .check { display: flex; align-items: center; gap: 8px; color: #fff; font-size: 14px; cursor: pointer; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
+  button { padding: 9px 16px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  button:hover { filter: brightness(1.15); }
+  button.ghost { background: transparent; border: 1px solid var(--line); }
+  button.pink { background: var(--accent2); }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-top: 14px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .hint a { color: #b39dff; }
+  code { background: #11122a; padding: 2px 6px; border-radius: 6px; font-size: 13px; word-break: break-all; }
+
+  /* Галерея дизайнов */
+  .designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .design { border: 2px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; background: #11122a; transition: transform .15s, border-color .15s; }
+  .design:hover { transform: translateY(-2px); border-color: #5a5d99; }
+  .design.active { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(255,64,129,.25); }
+  .design iframe { display: block; width: 100%; aspect-ratio: 640 / 300; border: 0; pointer-events: none; }
+  .design .meta { padding: 10px 12px; }
+  .design .meta b { display: block; }
+  .design .meta span { color: var(--muted); font-size: 12.5px; }
+
+  .preview-wrap { display: grid; grid-template-columns: 1fr 280px; gap: 18px; align-items: start; }
+  @media (max-width: 800px) { .preview-wrap { grid-template-columns: 1fr; } }
+  .preview { width: 100%; aspect-ratio: 640 / 300; border: 1px solid var(--line); border-radius: 12px; background: #000; }
+
+  /* Сервисы */
+  .services { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .svc { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: #15162d; display: grid; gap: 10px; align-content: start; }
+  .svc h3 { margin: 0; display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+  .status { font-size: 12px; font-weight: 500; padding: 3px 9px; border-radius: 99px; background: #2a2b4a; color: var(--muted); }
+  .status.ok { background: rgba(76,175,80,.18); color: #81c784; }
+  .status.err { background: rgba(239,83,80,.18); color: #ef9a9a; }
+  .err-text { color: #ef9a9a; font-size: 12.5px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details .grid2 { margin-top: 10px; grid-template-columns: 1fr 1fr; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  td.num { text-align: right; font-weight: 600; white-space: nowrap; }
+  .pill { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: #2a2b4a; }
+  .pill.donationalerts { background: #f57c00; } .pill.donatepay { background: #1e88e5; } .pill.donatex { background: #8e24aa; }
+  .copy { display: flex; gap: 8px; } .copy input { flex: 1; }
+  #flash { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: #2e7d32; padding: 10px 18px; border-radius: 10px; font-weight: 600; transition: transform .3s; z-index: 10; }
+  #flash.show { transform: translateX(-50%); }
+  #flash.err { background: #c62828; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Donate <span>Goal</span></h1>
+  <div class="summary">
+    <div class="nums"><span id="sumTitle">—</span><span id="sumNums">—</span></div>
+    <div class="bar"><div id="sumBar" style="width:0"></div></div>
+  </div>
+  <button class="ghost small" id="syncBtn">↻ Обновить</button>
+</header>
+
+<main>
+  <section>
+    <h2>🎯 Цель сбора</h2>
+    <div class="grid2">
+      <label>Название<input type="text" id="g_title"></label>
+      <label>Сумма цели<input type="number" id="g_target" min="1"></label>
+      <label>Валюта цели
+        <select id="g_currency"><option>RUB</option><option>USD</option><option>EUR</option><option>KZT</option><option>UAH</option><option>BYN</option></select>
+      </label>
+      <label>Считать донаты начиная с<input type="datetime-local" id="g_startAt"></label>
+    </div>
+    <div class="checks">
+      <label class="check"><input type="checkbox" id="g_showTitle"> Название</label>
+      <label class="check"><input type="checkbox" id="g_showAmount"> Сумма</label>
+      <label class="check"><input type="checkbox" id="g_showPercent"> Проценты</label>
+      <label class="check"><input type="checkbox" id="g_showBreakdown"> Разбивка по сервисам</label>
+      <label class="check"><input type="checkbox" id="g_showLastDonation"> Всплывашка нового доната</label>
+      <label class="check">Цвет текста <input type="color" id="g_textColor"></label>
+    </div>
+    <div class="row">
+      <button id="saveGoal">Сохранить цель</button>
+      <button class="ghost" id="startNow">Начать новый сбор с текущего момента</button>
+    </div>
+    <p class="hint">В сумму попадают донаты со всех подключённых сервисов, пришедшие после даты начала. Если сбор на каком-то сервисе начался раньше, укажите уже собранную там сумму в блоке «Корректировки».</p>
+  </section>
+
+  <section>
+    <h2>🎨 Дизайн полоски <small>нажмите на вариант, чтобы выбрать: оверлей на стриме сменится сразу</small></h2>
+    <div class="designs" id="designs"></div>
+  </section>
+
+  <section>
+    <h2>📺 Для OBS</h2>
+    <div class="preview-wrap">
+      <iframe class="preview" id="livePreview" src="/overlay?bg"></iframe>
+      <div style="display:grid; gap:12px">
+        <label>Ссылка для Browser Source
+          <div class="copy"><input type="text" id="overlayUrl" readonly><button class="small" data-copy="overlayUrl">Копировать</button></div>
+        </label>
+        <p class="hint" style="margin:0">OBS → Источники → «+» → <b>Браузер</b> → вставьте ссылку. Размер: <b>640×300</b> (горизонтальные дизайны можно растянуть до 1280×300). Фон прозрачный.</p>
+        <div class="row" style="margin:0">
+          <input type="number" id="testAmount" value="1000" style="width:110px">
+          <button class="pink" id="testBtn">Тестовый донат</button>
+        </div>
+        <p class="hint" style="margin:0">Тестовый донат проигрывает анимацию на оверлее, в сумму сбора он не идёт.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>🔌 Сервисы донатов</h2>
+    <div class="services">
+      <!-- DonationAlerts -->
+      <div class="svc" data-svc="donationalerts">
+        <h3>DonationAlerts <span class="status" data-status></span></h3>
+        <label class="check"><input type="checkbox" data-f="enabled"> Учитывать в сборе</label>
+        <label>Client ID<input type="text" data-f="clientId"></label>
+        <label>Client Secret<input type="password" data-f="clientSecret"></label>
+        <div class="row" style="margin:0"><button data-save>Сохранить</button><button class="pink" id="daConnect">Подключить аккаунт</button></div>
+        <div data-user class="hint"></div>
+        <p class="hint">1. Откройте <a href="https://www.donationalerts.com/application/clients" target="_blank">donationalerts.com → Приложения</a> и создайте приложение.<br>
+        2. В поле <b>Redirect URL</b> укажите <code id="daRedirect"></code><br>
+        3. Скопируйте сюда ID и ключ, нажмите «Сохранить», затем «Подключить аккаунт».</p>
+        <div class="err-text" data-error></div>
+      </div>
+
+      <!-- DonatePay -->
+      <div class="svc" data-svc="donatepay">
+        <h3>DonatePay <span class="status" data-status></span></h3>
+        <label class="check"><input type="checkbox" data-f="enabled"> Учитывать в сборе</label>
+        <label>API-ключ<input type="password" data-f="apiKey"></label>
+        <label>Сайт
+          <select data-f="host"><option value="donatepay.ru">donatepay.ru</option><option value="donatepay.eu">donatepay.eu</option></select>
+        </label>
+        <div class="row" style="margin:0"><button data-save>Сохранить</button></div>
+        <p class="hint">Ключ находится в личном кабинете DonatePay на странице <b>API</b>. Сервис отдаёт данные не чаще раза в 20 секунд, поэтому донаты отсюда появляются с задержкой до ~25 секунд.</p>
+        <div class="err-text" data-error></div>
+      </div>
+
+      <!-- DonateX -->
+      <div class="svc" data-svc="donatex">
+        <h3>DonateX <span class="status" data-status></span></h3>
+        <label class="check"><input type="checkbox" data-f="enabled"> Учитывать в сборе</label>
+        <label>Способ получения
+          <select data-f="mode"><option value="webhook">Вебхук (DonateX сам присылает донаты)</option><option value="poll">Опрос API по ссылке</option></select>
+        </label>
+        <div data-mode="webhook">
+          <label>Вебхук-ссылка для DonateX
+            <div class="copy"><input type="text" id="dxWebhook" readonly><button class="small" data-copy="dxWebhook">Копировать</button></div>
+          </label>
+          <p class="hint">Вставьте её в настройках DonateX (раздел интеграций или вебхуков). Сервис должен достучаться до вашего компьютера, поэтому нужен туннель, например <code>cloudflared tunnel --url http://localhost:3777</code>, и переменная <code>PUBLIC_URL</code>. Подробности в README.</p>
+        </div>
+        <div data-mode="poll">
+          <label>URL списка донатов<input type="url" data-f="url" placeholder="https://..."></label>
+          <label>Токен<input type="password" data-f="token"></label>
+        </div>
+        <details>
+          <summary>Поля JSON (если формат отличается)</summary>
+          <div class="grid2">
+            <label>Заголовок авторизации<input type="text" data-f="authHeader"></label>
+            <label>Префикс токена<input type="text" data-f="authPrefix"></label>
+            <label>Путь к списку<input type="text" data-f="itemsPath"></label>
+            <label>ID<input type="text" data-f="idField"></label>
+            <label>Сумма<input type="text" data-f="amountField"></label>
+            <label>Валюта<input type="text" data-f="currencyField"></label>
+            <label>Имя<input type="text" data-f="nameField"></label>
+            <label>Сообщение<input type="text" data-f="messageField"></label>
+            <label>Дата<input type="text" data-f="dateField"></label>
+          </div>
+        </details>
+        <div class="row" style="margin:0"><button data-save>Сохранить</button></div>
+        <div class="err-text" data-error></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>➕ Корректировки</h2>
+    <div class="grid2">
+      <div>
+        <b>Уже собрано на сервисах до запуска</b>
+        <p class="hint">Например, сбор на DonationAlerts идёт уже неделю, а приложение вы запустили только сейчас.</p>
+        <div class="grid2" style="margin-top:10px">
+          <label>DonationAlerts<input type="number" data-base="donationalerts"></label>
+          <label>DonatePay<input type="number" data-base="donatepay"></label>
+          <label>DonateX<input type="number" data-base="donatex"></label>
+        </div>
+        <div class="row"><button id="saveBase">Сохранить</button></div>
+      </div>
+      <div>
+        <b>Добавить вручную</b>
+        <p class="hint">Перевод на карту, донат с другого сервиса и т.п. Сумма указывается в валюте цели.</p>
+        <div class="row">
+          <input type="number" id="manAmount" placeholder="Сумма" style="width:120px">
+          <input type="text" id="manNote" placeholder="Комментарий / имя" style="flex:1; width:auto">
+          <button id="manAdd">Добавить</button>
+        </div>
+        <table style="margin-top:10px"><tbody id="manList"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>📜 Последние донаты</h2>
+    <table><thead><tr><th>Время</th><th>Сервис</th><th>Имя</th><th>Сообщение</th><th style="text-align:right">Сумма</th></tr></thead><tbody id="recent"></tbody></table>
+  </section>
+
+  <section>
+    <h2>💱 Курсы валют <small>сколько рублей стоит 1 единица валюты</small></h2>
+    <div class="grid2" id="rates"></div>
+    <div class="row"><input type="text" id="newRate" placeholder="Код, например GBP" style="width:180px"><button class="ghost" id="addRate">Добавить валюту</button><button id="saveRates">Сохранить курсы</button></div>
+  </section>
+</main>
+<div id="flash"></div>
+
+<script src="/static/designs/_util.js"></script>
+<script src="/static/designs/classic.js"></script>
+<script src="/static/designs/constructor.js"></script>
+<script src="/static/designs/jug.js"></script>
+<script src="/static/designs/rocket.js"></script>
+<script src="/static/designs/thermometer.js"></script>
+<script src="/static/designs/battery.js"></script>
+<script src="/static/designs/plant.js"></script>
+<script src="/static/designs/potion.js"></script>
+<script src="/static/designs/coins.js"></script>
+<script src="/static/designs/pixel.js"></script>
+<script src="/static/panel.js"></script>
+</body>
+</html>
