@@ -6,7 +6,7 @@ const curGoal = () => S.goals.find((g) => g.id === selGoal) || S.goals[0];
 const overlayUrlFor = (id) => S.urls.overlay + (id === 'main' ? '' : `?goal=${id}`);
 
 /* ---------- Вкладки ---------- */
-const TABS = ['home', 'designs', 'custom', 'settings'];
+const TABS = ['home', 'donations', 'designs', 'custom', 'settings'];
 let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
 
 // iframe загружается, только пока открыта его вкладка: скрытые превью не тратят процессор
@@ -70,8 +70,8 @@ function render(state, { full = false } = {}) {
     $('#tagsField').style.display = g.isMain ? 'none' : '';
     $('#deleteGoal').style.display = g.isMain ? 'none' : '';
     $('#tagsHint').innerHTML = g.isMain
-      ? 'Это <b>основной сбор</b>: сюда попадают все донаты без метки. Добавьте ещё сборы кнопкой «+ Новый сбор», и зрители смогут выбирать, куда донатить, меткой в сообщении.'
-      : 'Донатер пишет метку в сообщении, например «На камеру! <b>#камера</b>». Большие и маленькие буквы не важны, «ё» = «е». Метка без # (например, <b>cam</b>) ищется как отдельное слово. Если в сообщении несколько меток, донат идёт в сбор той, что стоит раньше.';
+      ? '<b>Основной сбор</b>: сюда попадают все донаты без метки.'
+      : 'Донатер пишет метку в сообщении: «На камеру! <b>#камера</b>». Регистр не важен, метка без # ищется как отдельное слово.';
     for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) $('#g_' + k).checked = main[k] !== false;
     $('#g_textColor').value = main.textColor || '#ffffff';
     $('#g_showTop').checked = main.showTop !== false;
@@ -98,7 +98,6 @@ function render(state, { full = false } = {}) {
   }
 
   $$('.design').forEach((d) => d.classList.toggle('active', d.dataset.id === g.design));
-  $('#testBtn').textContent = S.goals.length > 1 ? `Тестовый донат в «${g.title}»` : 'Тестовый донат';
 
   for (const box of $$('.svc')) {
     const id = box.dataset.svc;
