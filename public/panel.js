@@ -47,12 +47,10 @@ function render(state, { full = false } = {}) {
         else inp.value = cfg[inp.dataset.f] ?? '';
       }
     }
-    updateModeVisibility();
     for (const inp of $$('[data-base]')) inp.value = S.baselines[inp.dataset.base] || '';
     renderRates();
     $('#overlayUrl').value = S.urls.overlay;
     $('#daRedirect').textContent = S.urls.daRedirect;
-    $('#dxWebhook').value = S.urls.donatexWebhook;
   }
 
   $$('.design').forEach((d) => d.classList.toggle('active', d.dataset.id === g.design));
@@ -66,10 +64,18 @@ function render(state, { full = false } = {}) {
     if (!cfg.enabled) { badge.className = 'status'; badge.textContent = 'выключен'; }
     else if (st.ok === false) { badge.className = 'status err'; badge.textContent = 'ошибка'; }
     else if (st.ok) { badge.className = 'status ok'; badge.textContent = `✓ ${fmt(amount)}`; }
-    else { badge.className = 'status'; badge.textContent = id === 'donatex' && cfg.mode === 'webhook' ? `ждёт вебхук · ${fmt(amount)}` : 'ожидание'; }
+    else { badge.className = 'status'; badge.textContent = 'ожидание'; }
+    if (id === 'donatex' && cfg.enabled && st.ok !== false) {
+      const rt = { connected: '⚡ онлайн', reconnecting: 'переподключение…' }[st.realtime];
+      if (rt) badge.textContent = `${rt} · ${fmt(amount)}`;
+    }
     $('[data-error]', box).textContent = cfg.enabled && st.error ? st.error : '';
   }
   const da = S.services.donationalerts;
+  const dx = S.services.donatex;
+  $('[data-svc=donatex] [data-user]').textContent = dx.token ? (dx.userName ? `Подключён канал: ${dx.userName}` : 'Токен сохранён') : 'Токен не указан';
+  const dg = S.donatexGoal;
+  $('#dxGoal').textContent = dx.token && S.status.donatex.ok ? (dg ? `Активная цель DonateX: «${dg.name}» — ${fmt(dg.currentAmount, '₽')} из ${fmt(dg.goalAmount, '₽')}` : 'В DonateX нет активной цели') : '';
   $('[data-svc=donationalerts] [data-user]').textContent = da.accessToken ? `Подключён аккаунт: ${da.userName || 'да'}` : 'Аккаунт не подключён';
 
   $('#manList').innerHTML = '';
@@ -111,10 +117,6 @@ function renderRates() {
   }
 }
 
-function updateModeVisibility() {
-  const mode = $('[data-svc=donatex] [data-f=mode]').value;
-  $$('[data-svc=donatex] [data-mode]').forEach((el) => (el.style.display = el.dataset.mode === mode ? '' : 'none'));
-}
 
 /* ---------- Галерея дизайнов ---------- */
 function buildGallery() {
@@ -165,7 +167,12 @@ for (const box of $$('.svc')) {
     } catch (e) { flash(e.message, true); }
   };
 }
-$('[data-svc=donatex] [data-f=mode]').onchange = updateModeVisibility;
+$('#dxImport').onclick = async () => {
+  try {
+    render(await api('/api/donatex/import-goal', {}), { full: true });
+    flash('Название и сумма взяты из цели DonateX');
+  } catch (e) { flash(e.message, true); }
+};
 
 $('#daConnect').onclick = () => {
   if (!S.services.donationalerts.clientId) return flash('Сначала сохраните Client ID и Client Secret', true);

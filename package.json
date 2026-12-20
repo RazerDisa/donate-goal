@@ -10,13 +10,14 @@
   "scripts": {
     "start": "node server.js",
     "app": "electron .",
-    "test": "node test/smoke.js",
+    "test": "node test/smoke.js && node test/donatex.js",
     "dist": "electron-builder --win --x64 --publish never"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@microsoft/signalr": "^11.0.0",
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {

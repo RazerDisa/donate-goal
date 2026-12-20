@@ -171,34 +171,18 @@
       <div class="svc" data-svc="donatex">
         <h3>DonateX <span class="status" data-status></span></h3>
         <label class="check"><input type="checkbox" data-f="enabled"> Учитывать в сборе</label>
-        <label>Способ получения
-          <select data-f="mode"><option value="webhook">Вебхук (DonateX сам присылает донаты)</option><option value="poll">Опрос API по ссылке</option></select>
+        <label>Токен (external token)<input type="password" data-f="token" placeholder="Вставьте токен из кабинета DonateX"></label>
+        <label>Как считать сумму DonateX
+          <select data-f="countMode">
+            <option value="donations">По донатам с даты начала сбора</option>
+            <option value="goal">Брать сумму из активной цели DonateX</option>
+          </select>
         </label>
-        <div data-mode="webhook">
-          <label>Вебхук-ссылка для DonateX
-            <div class="copy"><input type="text" id="dxWebhook" readonly><button class="small" data-copy="dxWebhook">Копировать</button></div>
-          </label>
-          <p class="hint">Вставьте её в настройках DonateX (раздел интеграций или вебхуков). Сервис должен достучаться до вашего компьютера, поэтому нужен туннель, например <code>cloudflared tunnel --url http://localhost:3777</code>, и переменная <code>PUBLIC_URL</code>. Подробности в README.</p>
-        </div>
-        <div data-mode="poll">
-          <label>URL списка донатов<input type="url" data-f="url" placeholder="https://..."></label>
-          <label>Токен<input type="password" data-f="token"></label>
-        </div>
-        <details>
-          <summary>Поля JSON (если формат отличается)</summary>
-          <div class="grid2">
-            <label>Заголовок авторизации<input type="text" data-f="authHeader"></label>
-            <label>Префикс токена<input type="text" data-f="authPrefix"></label>
-            <label>Путь к списку<input type="text" data-f="itemsPath"></label>
-            <label>ID<input type="text" data-f="idField"></label>
-            <label>Сумма<input type="text" data-f="amountField"></label>
-            <label>Валюта<input type="text" data-f="currencyField"></label>
-            <label>Имя<input type="text" data-f="nameField"></label>
-            <label>Сообщение<input type="text" data-f="messageField"></label>
-            <label>Дата<input type="text" data-f="dateField"></label>
-          </div>
-        </details>
-        <div class="row" style="margin:0"><button data-save>Сохранить</button></div>
+        <div class="row" style="margin:0"><button data-save>Сохранить</button><button class="ghost" id="dxImport">Взять цель из DonateX</button></div>
+        <div data-user class="hint"></div>
+        <div id="dxGoal" class="hint"></div>
+        <p class="hint">Токен находится в <a href="https://donatex.gg" target="_blank">кабинете DonateX</a>: <b>Настройки → API и доступ</b>. Донаты приходят мгновенно, туннели и вебхуки не нужны. Тестовые донаты из DonateX показываются на оверлее, но в сумму не идут.<br>
+        Режим «из активной цели» удобен, если тот же сбор уже заведён в DonateX: в общую полоску пойдёт сумма, собранная в той цели.</p>
         <div class="err-text" data-error></div>
       </div>
     </div>
