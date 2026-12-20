@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   const params = new URLSearchParams(location.search);
   const forcedDesign = params.get('design');
   const previewP = params.has('preview') ? Math.max(0, Math.min(1, Number(params.get('preview')))) : null;
@@ -18,8 +18,9 @@
 
   function mountDesign(id) {
     const def = DESIGNS.list[id] || DESIGNS.list.jug;
-    if (def.id === designId) return;
-    designId = def.id;
+    const key = def.id + (def.def ? `|${def.def.fullUrl}|${def.def.emptyUrl}|${def.def.direction}|${def.def.layout}` : '');
+    if (key === designId) return;
+    designId = key;
     graphic.innerHTML = '';
     graphic.style.aspectRatio = '';
     document.body.className = document.body.className.replace(/\bdesign-\S+/g, '').trim();
@@ -101,7 +102,14 @@
     }
   }
 
+  const triedCustom = new Set();
   function apply(next, isDonation) {
+    const wanted = forcedDesign || next.design;
+    if (/^custom-/.test(wanted) && !DESIGNS.list[wanted] && !triedCustom.has(wanted)) {
+      triedCustom.add(wanted);
+      loadCustomDesigns().then(() => apply(next, isDonation));
+      return;
+    }
     const wasDone = state ? state.total >= state.target : true;
     state = next;
     mountDesign(forcedDesign || state.design);
@@ -113,6 +121,8 @@
       if (!wasDone && state.total >= state.target) setTimeout(confetti, 1500);
     }
   }
+
+  await loadCustomDesigns();
 
   // --- Режим предпросмотра (для панели): без сервера, со статичным прогрессом ---
   if (previewP !== null || demo) {
@@ -142,6 +152,13 @@
     const es = new EventSource('/events');
     es.addEventListener('state', (e) => apply(JSON.parse(e.data), false));
     es.addEventListener('donation', (e) => apply(JSON.parse(e.data), true));
+    // Свои дизайны изменились в панели — перечитываем и перерисовываем
+    es.addEventListener('designs', async () => {
+      await loadCustomDesigns();
+      triedCustom.clear();
+      designId = null;
+      if (state) apply(state, false);
+    });
     es.onerror = () => { es.close(); setTimeout(connect, 3000); };
   }
   connect();

@@ -105,3 +105,13 @@ body.design-pixel #info .title { font-size: 2.6vmin; }
 .cl-shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); background-size: 50% 100%; background-repeat: no-repeat; animation: shine 2.2s ease-in-out infinite; }
 @keyframes shine { from { background-position: -150% 0; } to { background-position: 250% 0; } }
 .cl-tick { position: absolute; top: 15%; bottom: 15%; width: 2px; background: rgba(255,255,255,.35); }
+
+/* Свои полоски из картинок */
+.cu-wrap { position: relative; max-width: 100%; max-height: 100%; margin: auto; }
+#stage.layout-row .cu-wrap { height: 100%; }
+#stage.layout-column .cu-wrap { width: 100%; height: 100%; }
+.cu-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.cu-auto-empty { filter: grayscale(1) brightness(.45); opacity: .85; }
+.cu-full { filter: drop-shadow(0 0 6px rgba(255,255,255,.15)); }
+.cu-done .cu-full { animation: cuGlow 1.6s ease-in-out infinite; }
+@keyframes cuGlow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(255,213,79,.4)); } 50% { filter: drop-shadow(0 0 16px rgba(255,213,79,.9)); } }

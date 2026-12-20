@@ -50,6 +50,31 @@
   .design .meta { padding: 10px 12px; }
   .design .meta b { display: block; }
   .design .meta span { color: var(--muted); font-size: 12.5px; }
+  .design { position: relative; }
+  .design .tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+  .design .tools button { padding: 4px 9px; font-size: 13px; background: rgba(15,16,32,.85); border: 1px solid var(--line); }
+  .design .badge { position: absolute; top: 8px; left: 8px; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--accent2); }
+
+  /* Редактор своей полоски */
+  .cu-editor { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr); gap: 20px; }
+  @media (max-width: 860px) { .cu-editor { grid-template-columns: 1fr; } }
+  .cu-form { display: grid; gap: 14px; align-content: start; }
+  .cu-editing { background: rgba(124,77,255,.15); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+  .cu-editing[hidden] { display: none; }
+  .cu-drops { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .drop { position: relative; border: 2px dashed var(--line); border-radius: 12px; padding: 14px; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; cursor: pointer; background: #11122a; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #16173a; }
+  .drop b { font-size: 14px; } .drop b i { font-weight: 400; color: var(--muted); font-style: normal; }
+  .drop span { font-size: 12px; color: var(--muted); }
+  .drop img { max-width: 100%; max-height: 80px; object-fit: contain; display: none; margin-bottom: 4px; }
+  .drop.has img { display: block; }
+  .drop .drop-clear { position: absolute; top: 6px; right: 6px; display: none; }
+  .drop.has .drop-clear { display: block; }
+  .cu-stage { position: relative; height: 280px; border-radius: 12px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: #1a1b2e radial-gradient(circle at 30% 20%, #2b2d52, #12131f 70%); }
+  .cu-stage .cu-wrap { position: relative; height: 100%; max-width: 100%; max-height: 100%; margin: auto; }
+  .cu-stage .cu-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .cu-stage .cu-auto-empty { filter: grayscale(1) brightness(.45); opacity: .85; }
 
   .preview-wrap { display: grid; grid-template-columns: 1fr 280px; gap: 18px; align-items: start; }
   @media (max-width: 800px) { .preview-wrap { grid-template-columns: 1fr; } }
@@ -117,6 +142,47 @@
   <section>
     <h2>🎨 Дизайн полоски <small>нажмите на вариант, чтобы выбрать: оверлей на стриме сменится сразу</small></h2>
     <div class="designs" id="designs"></div>
+  </section>
+
+  <section id="customSection">
+    <h2>🖼 Своя полоска из картинок <small>загрузите картинку, и она будет заполняться по мере сбора</small></h2>
+    <div class="cu-editor">
+      <div class="cu-form">
+        <div id="cu_editing" class="cu-editing" hidden>Редактирование: <b></b> <button class="ghost small" id="cu_cancel">Отменить</button></div>
+        <label>Название<input type="text" id="cu_name" maxlength="60" placeholder="Например: Бутылка колы"></label>
+        <div class="cu-drops">
+          <div class="drop" data-slot="full">
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            <img alt="">
+            <b>Заполненная полоска</b>
+            <span>Как полоска выглядит на 100%. Нажмите или перетащите файл</span>
+          </div>
+          <div class="drop" data-slot="empty">
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            <img alt="">
+            <b>Пустая полоска <i>(необязательно)</i></b>
+            <span>Без неё будет серая версия заполненной</span>
+            <button class="ghost small drop-clear" title="Убрать пустую картинку">✕</button>
+          </div>
+        </div>
+        <div class="grid2">
+          <label>Направление заполнения<select id="cu_dir"></select></label>
+          <label>Где текст
+            <select id="cu_layout"><option value="auto">Автоматически</option><option value="row">Справа от картинки</option><option value="column">Над картинкой</option></select>
+          </label>
+        </div>
+        <div class="row"><button class="pink" id="cu_save">Сохранить и включить</button></div>
+        <p class="hint">PNG, JPG, GIF (в том числе анимированные) или WebP, до 10 МБ. Лучше всего смотрятся картинки с прозрачным фоном. Пустая и заполненная картинки должны быть одного размера: например, нарисуйте полоску, сохраните её, а потом сделайте копию, где она пустая или бесцветная.</p>
+      </div>
+      <div class="cu-preview">
+        <div class="cu-stage" id="cu_stage"><span class="hint">Здесь появится предпросмотр</span></div>
+        <div class="row" style="margin-top:10px; align-items:center">
+          <input type="range" id="cu_p" min="0" max="100" value="60" style="flex:1">
+          <b id="cu_pv" style="width:44px; text-align:right">60%</b>
+          <button class="ghost small" id="cu_play">▶ Анимация</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section>
@@ -238,6 +304,7 @@
 <script src="/static/designs/potion.js"></script>
 <script src="/static/designs/coins.js"></script>
 <script src="/static/designs/pixel.js"></script>
+<script src="/static/designs/custom.js"></script>
 <script src="/static/panel.js"></script>
 </body>
 </html>

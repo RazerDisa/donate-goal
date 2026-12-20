@@ -121,20 +121,201 @@ function renderRates() {
 /* ---------- Галерея дизайнов ---------- */
 function buildGallery() {
   const box = $('#designs');
+  box.innerHTML = '';
   for (const d of Object.values(DESIGNS.list)) {
     const card = document.createElement('div');
     card.className = 'design';
     card.dataset.id = d.id;
-    card.innerHTML = `<iframe loading="lazy" src="/overlay?design=${d.id}&demo&bg"></iframe><div class="meta"><b></b><span></span></div>`;
+    // Версия в адресе, чтобы карточка перерисовалась после правки картинки
+    const v = d.def ? encodeURIComponent(d.def.fullUrl + (d.def.emptyUrl || '') + d.def.direction + d.def.layout) : '';
+    card.innerHTML = `<iframe loading="lazy" src="/overlay?design=${d.id}&demo&bg&v=${v}"></iframe><div class="meta"><b></b><span></span></div>`;
     $('b', card).textContent = d.name;
     $('span', card).textContent = d.description || '';
+    if (d.custom) {
+      const badge = document.createElement('div');
+      badge.className = 'badge';
+      badge.textContent = 'своя';
+      const tools = document.createElement('div');
+      tools.className = 'tools';
+      tools.innerHTML = '<button title="Изменить">✎</button><button title="Удалить">✕</button>';
+      const [edit, del] = tools.querySelectorAll('button');
+      edit.onclick = (e) => { e.stopPropagation(); startEdit(d.def); };
+      del.onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm(`Удалить дизайн «${d.name}»?`)) return;
+        const st = await api('/api/custom-designs/' + d.id, null, 'DELETE');
+        registerCustomDesigns(st.customDesigns);
+        buildGallery();
+        render(st);
+        if (editing?.id === d.id) resetEditor();
+        flash('Дизайн удалён');
+      };
+      card.append(badge, tools);
+    }
     card.onclick = async () => {
       render(await api('/api/goal', { design: d.id }));
       flash(`Дизайн «${d.name}» включён`);
     };
     box.appendChild(card);
   }
+  if (S) $$('.design').forEach((c) => c.classList.toggle('active', c.dataset.id === S.goal.design));
 }
+
+/* ---------- Своя полоска из картинок ---------- */
+const MAX_FILE = 10 * 1024 * 1024;
+let editing = null; // дизайн, который редактируем
+const slots = { full: null, empty: null }; // { dataUrl, url, width, height } — выбранные картинки
+let removeEmpty = false;
+let preview = null;
+let playTimer = null;
+
+for (const [k, v] of Object.entries(CUSTOM_DIRECTIONS)) {
+  const o = document.createElement('option');
+  o.value = k; o.textContent = v;
+  $('#cu_dir').appendChild(o);
+}
+
+function readImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return reject(new Error('Нужна картинка PNG, JPG, GIF или WebP'));
+    if (file.size > MAX_FILE) return reject(new Error('Картинка больше 10 МБ'));
+    const r = new FileReader();
+    r.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => resolve({ dataUrl: r.result, url: r.result, width: img.naturalWidth, height: img.naturalHeight });
+      img.onerror = () => reject(new Error('Файл повреждён или это не картинка'));
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+function showSlot(name) {
+  const drop = $(`.drop[data-slot=${name}]`);
+  const s = slots[name];
+  drop.classList.toggle('has', Boolean(s));
+  $('img', drop).src = s ? s.url : '';
+}
+
+async function setSlot(name, file) {
+  try {
+    slots[name] = await readImage(file);
+    if (name === 'empty') removeEmpty = false;
+    const other = slots[name === 'full' ? 'empty' : 'full'];
+    if (other && (other.width / other.height).toFixed(2) !== (slots[name].width / slots[name].height).toFixed(2)) {
+      flash('Пропорции пустой и заполненной картинок отличаются: полоска может съехать', true);
+    }
+    showSlot(name);
+    drawPreview();
+  } catch (e) { flash(e.message, true); }
+}
+
+for (const drop of $$('.drop')) {
+  const name = drop.dataset.slot;
+  const input = $('input', drop);
+  drop.onclick = (e) => { if (!e.target.closest('.drop-clear')) input.click(); };
+  input.onchange = () => { if (input.files[0]) setSlot(name, input.files[0]); input.value = ''; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => {
+    e.preventDefault(); drop.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f) setSlot(name, f);
+  };
+}
+$('.drop[data-slot=empty] .drop-clear').onclick = (e) => {
+  e.stopPropagation();
+  slots.empty = null; removeEmpty = true;
+  showSlot('empty'); drawPreview();
+};
+
+function drawPreview() {
+  const stage = $('#cu_stage');
+  if (!slots.full) { stage.innerHTML = '<span class="hint">Здесь появится предпросмотр</span>'; preview = null; return; }
+  stage.innerHTML = '';
+  preview = mountCustom({
+    direction: $('#cu_dir').value,
+    fullUrl: slots.full.url,
+    emptyUrl: slots.empty?.url || null,
+    width: slots.full.width,
+    height: slots.full.height,
+  }, stage);
+  preview.update($('#cu_p').value / 100);
+}
+
+$('#cu_p').oninput = () => {
+  $('#cu_pv').textContent = $('#cu_p').value + '%';
+  preview?.update($('#cu_p').value / 100);
+};
+$('#cu_dir').onchange = drawPreview;
+$('#cu_play').onclick = () => {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; $('#cu_play').textContent = '▶ Анимация'; return; }
+  $('#cu_play').textContent = '■ Стоп';
+  let v = 0;
+  playTimer = setInterval(() => {
+    v = v >= 100 ? 0 : v + 1;
+    $('#cu_p').value = v;
+    $('#cu_p').oninput();
+  }, 40);
+};
+
+function resetEditor() {
+  editing = null;
+  slots.full = slots.empty = null;
+  removeEmpty = false;
+  $('#cu_name').value = '';
+  $('#cu_dir').value = 'up';
+  $('#cu_layout').value = 'auto';
+  $('#cu_editing').hidden = true;
+  $('#cu_save').textContent = 'Сохранить и включить';
+  showSlot('full'); showSlot('empty'); drawPreview();
+}
+
+function startEdit(def) {
+  editing = def;
+  $('#cu_name').value = def.name;
+  $('#cu_dir').value = def.direction;
+  $('#cu_layout').value = def.layout || 'auto';
+  slots.full = { url: def.fullUrl, width: def.width, height: def.height };
+  slots.empty = def.emptyUrl ? { url: def.emptyUrl } : null;
+  removeEmpty = false;
+  $('#cu_editing').hidden = false;
+  $('#cu_editing b').textContent = def.name;
+  $('#cu_save').textContent = 'Сохранить изменения';
+  showSlot('full'); showSlot('empty'); drawPreview();
+  $('#customSection').scrollIntoView({ behavior: 'smooth' });
+}
+$('#cu_cancel').onclick = resetEditor;
+
+$('#cu_save').onclick = async () => {
+  if (!slots.full) return flash('Загрузите картинку заполненной полоски', true);
+  const btn = $('#cu_save');
+  btn.disabled = true;
+  try {
+    const body = {
+      id: editing?.id,
+      name: $('#cu_name').value,
+      direction: $('#cu_dir').value,
+      layout: $('#cu_layout').value,
+      width: slots.full.width,
+      height: slots.full.height,
+      select: true,
+    };
+    if (slots.full.dataUrl) body.full = slots.full.dataUrl;
+    if (slots.empty?.dataUrl) body.empty = slots.empty.dataUrl;
+    if (removeEmpty) body.removeEmpty = true;
+    const st = await api('/api/custom-designs', body);
+    registerCustomDesigns(st.customDesigns);
+    buildGallery();
+    render(st);
+    flash(editing ? 'Дизайн обновлён' : 'Дизайн сохранён и включён на стриме');
+    resetEditor();
+  } catch (e) {
+    flash(e.message, true);
+  }
+  btn.disabled = false;
+};
 
 /* ---------- Обработчики ---------- */
 $('#saveGoal').onclick = async () => {
@@ -226,6 +407,7 @@ $$('[data-copy]').forEach((b) => (b.onclick = () => {
 async function refresh() { render(await api('/api/state')); }
 
 (async () => {
+  await loadCustomDesigns();
   buildGallery();
   render(await api('/api/state'), { full: true });
   if (location.search.includes('connected=donationalerts')) {
