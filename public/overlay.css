@@ -115,3 +115,28 @@ body.design-pixel #info .title { font-size: 2.6vmin; }
 .cu-full { filter: drop-shadow(0 0 6px rgba(255,255,255,.15)); }
 .cu-done .cu-full { animation: cuGlow 1.6s ease-in-out infinite; }
 @keyframes cuGlow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(255,213,79,.4)); } 50% { filter: drop-shadow(0 0 16px rgba(255,213,79,.9)); } }
+
+/* ---------- Общие анимации для дизайнов 11–30 ---------- */
+.an-pop { transform-box: fill-box; transform-origin: center; animation: anPop .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes anPop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.an-flicker { transform-box: fill-box; transform-origin: center bottom; animation: anFlicker .35s ease-in-out infinite alternate; }
+@keyframes anFlicker { from { transform: scale(1, 1) skewX(-2deg); } to { transform: scale(.92, 1.08) skewX(3deg); } }
+.an-float { animation: anFloat 3s ease-in-out infinite; }
+@keyframes anFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.an-sway { transform-box: fill-box; transform-origin: center bottom; animation: anSway 2.4s ease-in-out infinite alternate; }
+@keyframes anSway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+.an-steam { animation: anSteam 3s ease-in infinite; opacity: 0; }
+@keyframes anSteam { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: .7; } 100% { transform: translateY(-30px); opacity: 0; } }
+.an-blink { animation: anBlink 1s steps(1) infinite; }
+@keyframes anBlink { 50% { opacity: 0; } }
+.an-spin { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; }
+.an-swim { animation: anSwim 9s ease-in-out infinite alternate; }
+@keyframes anSwim { from { transform: translateX(-18px); } to { transform: translateX(18px); } }
+.an-glow { animation: anGlow 1.6s ease-in-out infinite; }
+@keyframes anGlow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.an-fall { animation: anFall 1.4s linear infinite; }
+@keyframes anFall { from { transform: translateY(-14px); opacity: 1; } to { transform: translateY(14px); opacity: .2; } }
+.an-smooth { transition: transform .2s linear; }
+
+.an-beat { transform-box: fill-box; transform-origin: center; animation: anBeat 1s ease-in-out infinite; }
+@keyframes anBeat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.07); } 30% { transform: scale(.98); } 45% { transform: scale(1.04); } }
