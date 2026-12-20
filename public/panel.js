@@ -1,6 +1,9 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 let S = null;
+let selGoal = 'main'; // выбранный в панели сбор
+const curGoal = () => S.goals.find((g) => g.id === selGoal) || S.goals[0];
+const overlayUrlFor = (id) => S.urls.overlay + (id === 'main' ? '' : `?goal=${id}`);
 
 async function api(path, body, method = body ? 'POST' : 'GET') {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -26,19 +29,32 @@ const toLocalInput = (iso) => {
 /* ---------- Отрисовка состояния ---------- */
 function render(state, { full = false } = {}) {
   S = state;
-  const g = S.goal;
-  const total = S.summary.total;
+  if (!S.goals.some((x) => x.id === selGoal)) { selGoal = 'main'; full = true; }
+  const g = curGoal();
+  const total = g.summary.total;
+  renderGoalTabs();
   $('#sumTitle').textContent = g.title;
   $('#sumNums').textContent = `${fmt(total)} / ${fmt(g.target)} · ${Math.floor((total / g.target) * 100)}%`;
   $('#sumBar').style.width = Math.min(100, (total / g.target) * 100) + '%';
 
   if (full) {
+    const main = S.goal;
     $('#g_title').value = g.title;
     $('#g_target').value = g.target;
-    $('#g_currency').value = g.currency;
+    $('#g_currency').value = main.currency;
     $('#g_startAt').value = toLocalInput(g.startAt);
-    for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) $('#g_' + k).checked = g[k] !== false;
-    $('#g_textColor').value = g.textColor || '#ffffff';
+    $('#g_tags').value = (g.tags || []).join(', ');
+    $('#tagsField').style.display = g.isMain ? 'none' : '';
+    $('#deleteGoal').style.display = g.isMain ? 'none' : '';
+    $('#tagsHint').innerHTML = g.isMain
+      ? 'Это <b>основной сбор</b>: сюда попадают все донаты без метки. Добавьте ещё сборы кнопкой «+ Новый сбор», и зрители смогут выбирать, куда донатить, меткой в сообщении.'
+      : 'Донатер пишет метку в сообщении, например «На камеру! <b>#камера</b>». Большие и маленькие буквы не важны, «ё» = «е». Метка без # (например, <b>cam</b>) ищется как отдельное слово. Если в сообщении несколько меток, донат идёт в сбор той, что стоит раньше.';
+    for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) $('#g_' + k).checked = main[k] !== false;
+    $('#g_textColor').value = main.textColor || '#ffffff';
+    $('#corrGoal').textContent = `для сбора «${g.title}»`;
+    $('#overlayUrl').value = overlayUrlFor(g.id);
+    const src = '/overlay?bg' + (g.id === 'main' ? '' : `&goal=${g.id}`);
+    if ($('#livePreview').getAttribute('src') !== src) $('#livePreview').setAttribute('src', src);
 
     for (const box of $$('.svc')) {
       const cfg = S.services[box.dataset.svc];
@@ -47,20 +63,20 @@ function render(state, { full = false } = {}) {
         else inp.value = cfg[inp.dataset.f] ?? '';
       }
     }
-    for (const inp of $$('[data-base]')) inp.value = S.baselines[inp.dataset.base] || '';
+    for (const inp of $$('[data-base]')) inp.value = g.baselines[inp.dataset.base] || '';
     renderRates();
-    $('#overlayUrl').value = S.urls.overlay;
     $('#daRedirect').textContent = S.urls.daRedirect;
   }
 
   $$('.design').forEach((d) => d.classList.toggle('active', d.dataset.id === g.design));
+  $('#testBtn').textContent = S.goals.length > 1 ? `Тестовый донат в «${g.title}»` : 'Тестовый донат';
 
   for (const box of $$('.svc')) {
     const id = box.dataset.svc;
     const st = S.status[id];
     const cfg = S.services[id];
     const badge = $('[data-status]', box);
-    const amount = S.summary.by[id] || 0;
+    const amount = S.goals.reduce((sum, x) => sum + (x.summary.by[id] || 0), 0);
     if (!cfg.enabled) { badge.className = 'status'; badge.textContent = 'выключен'; }
     else if (st.ok === false) { badge.className = 'status err'; badge.textContent = 'ошибка'; }
     else if (st.ok) { badge.className = 'status ok'; badge.textContent = `✓ ${fmt(amount)}`; }
@@ -79,7 +95,7 @@ function render(state, { full = false } = {}) {
   $('[data-svc=donationalerts] [data-user]').textContent = da.accessToken ? `Подключён аккаунт: ${da.userName || 'да'}` : 'Аккаунт не подключён';
 
   $('#manList').innerHTML = '';
-  for (const m of S.manual) {
+  for (const m of S.manual.filter((x) => (x.goalId || 'main') === g.id)) {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td></td><td class="num"></td><td style="width:1%"><button class="ghost small">✕</button></td>`;
     tr.children[0].textContent = m.note || '—';
@@ -88,19 +104,76 @@ function render(state, { full = false } = {}) {
     $('#manList').appendChild(tr);
   }
 
-  const since = Date.parse(g.startAt);
-  $('#recent').innerHTML = S.recent.length ? '' : '<tr><td colspan="5" class="hint">Пока нет донатов</td></tr>';
+  const since = Math.min(...S.goals.map((x) => Date.parse(x.startAt)));
+  $('#recent').innerHTML = S.recent.length ? '' : '<tr><td colspan="6" class="hint">Пока нет донатов</td></tr>';
   for (const d of S.recent) {
     const tr = document.createElement('tr');
     if (d.at < since) tr.style.opacity = 0.4;
-    tr.innerHTML = `<td></td><td><span class="pill ${d.service}"></span></td><td></td><td></td><td class="num"></td>`;
+    tr.innerHTML = `<td></td><td><span class="pill ${d.service}"></span></td><td></td><td></td><td></td><td class="num"></td>`;
     tr.children[0].textContent = new Date(d.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     tr.children[1].firstChild.textContent = d.service;
     tr.children[2].textContent = d.name;
     tr.children[3].textContent = d.message.slice(0, 80);
-    tr.children[4].textContent = `${d.amount} ${d.currency}`;
+    tr.children[4].appendChild(goalSelect(d));
+    tr.children[5].textContent = `${d.amount} ${d.currency}`;
     $('#recent').appendChild(tr);
   }
+}
+
+function renderGoalTabs() {
+  const box = $('#goalTabs');
+  box.innerHTML = '';
+  for (const g of S.goals) {
+    const b = document.createElement('button');
+    b.className = 'goal-tab' + (g.id === selGoal ? ' active' : '');
+    const pct = Math.min(100, (g.summary.total / g.target) * 100);
+    b.innerHTML = '<span class="t"></span><span class="m"></span><div class="bar"><div></div></div>';
+    $('.t', b).textContent = (g.isMain ? '⭐ ' : '') + g.title;
+    $('.m', b).textContent = `${fmt(g.summary.total)} из ${fmt(g.target)} · ` + (g.isMain ? 'без метки' : (g.tags.join(' ') || 'нет меток!'));
+    $('.bar > div', b).style.width = pct + '%';
+    b.onclick = () => { selGoal = g.id; render(S, { full: true }); };
+    box.appendChild(b);
+  }
+  const add = document.createElement('button');
+  add.className = 'goal-tab add';
+  add.textContent = '+ Новый сбор';
+  add.onclick = async () => {
+    try {
+      const st = await api('/api/goals', { title: 'Новый сбор', target: 10000 });
+      selGoal = st.createdGoal;
+      render(st, { full: true });
+      $('#g_title').select();
+      flash('Сбор создан: задайте название и метки');
+    } catch (e) { flash(e.message, true); }
+  };
+  box.appendChild(add);
+}
+
+// Выбор сбора для доната в таблице «Последние донаты»
+function goalSelect(d) {
+  const wrap = document.createElement('span');
+  const sel = document.createElement('select');
+  sel.className = 'goal-sel';
+  for (const g of S.goals) {
+    const o = document.createElement('option');
+    o.value = g.id;
+    o.textContent = g.title;
+    sel.appendChild(o);
+  }
+  sel.value = d.goal;
+  sel.title = d.goalManual ? 'Назначено вручную' : 'Определено по метке';
+  sel.onchange = async () => render(await api('/api/donations/assign', { key: d.key, goalId: sel.value }));
+  wrap.appendChild(sel);
+  if (d.goalManual) {
+    const back = document.createElement('button');
+    back.className = 'ghost small';
+    back.textContent = '⟲';
+    back.title = 'Вернуть распределение по метке';
+    back.style.marginLeft = '4px';
+    back.onclick = async () => render(await api('/api/donations/assign', { key: d.key, goalId: 'auto' }));
+    wrap.appendChild(back);
+  }
+  return wrap;
 }
 
 function renderRates() {
@@ -153,12 +226,12 @@ function buildGallery() {
       card.append(badge, tools);
     }
     card.onclick = async () => {
-      render(await api('/api/goal', { design: d.id }));
-      flash(`Дизайн «${d.name}» включён`);
+      render(await api('/api/goal', { goalId: selGoal, design: d.id }));
+      flash(`Дизайн «${d.name}» включён для сбора «${curGoal().title}»`);
     };
     box.appendChild(card);
   }
-  if (S) $$('.design').forEach((c) => c.classList.toggle('active', c.dataset.id === S.goal.design));
+  if (S) $$('.design').forEach((c) => c.classList.toggle('active', c.dataset.id === curGoal().design));
 }
 
 /* ---------- Своя полоска из картинок ---------- */
@@ -301,6 +374,7 @@ $('#cu_save').onclick = async () => {
       width: slots.full.width,
       height: slots.full.height,
       select: true,
+      goalId: selGoal,
     };
     if (slots.full.dataUrl) body.full = slots.full.dataUrl;
     if (slots.empty?.dataUrl) body.empty = slots.empty.dataUrl;
@@ -320,21 +394,33 @@ $('#cu_save').onclick = async () => {
 /* ---------- Обработчики ---------- */
 $('#saveGoal').onclick = async () => {
   const body = {
+    goalId: selGoal,
     title: $('#g_title').value,
     target: Number($('#g_target').value),
     currency: $('#g_currency').value,
     startAt: new Date($('#g_startAt').value).toISOString(),
     textColor: $('#g_textColor').value,
   };
+  if (selGoal !== 'main') body.tags = $('#g_tags').value;
   for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) body[k] = $('#g_' + k).checked;
-  render(await api('/api/goal', body), { full: true });
-  flash('Цель сохранена');
+  try {
+    render(await api('/api/goal', body), { full: true });
+    if (selGoal !== 'main' && !curGoal().tags.length) flash('Сохранено, но у сбора нет меток: донаты в него не попадут', true);
+    else flash('Сбор сохранён');
+  } catch (e) { flash(e.message, true); }
 };
 
 $('#startNow').onclick = async () => {
-  if (!confirm('Начать новый сбор? Донаты до этого момента перестанут учитываться (ручные корректировки останутся).')) return;
-  render(await api('/api/goal', { startAt: new Date().toISOString() }), { full: true });
-  flash('Новый сбор начат');
+  if (!confirm(`Начать сбор «${curGoal().title}» заново? Донаты до этого момента перестанут в нём учитываться (ручные корректировки останутся).`)) return;
+  render(await api('/api/goal', { goalId: selGoal, startAt: new Date().toISOString() }), { full: true });
+  flash('Сбор начат заново');
+};
+
+$('#deleteGoal').onclick = async () => {
+  const g = curGoal();
+  if (g.isMain || !confirm(`Удалить сбор «${g.title}»? Его донаты вернутся в основной сбор, ручные поступления этого сбора удалятся.`)) return;
+  render(await api('/api/goals/' + g.id, null, 'DELETE'), { full: true });
+  flash('Сбор удалён');
 };
 
 for (const box of $$('.svc')) {
@@ -361,7 +447,7 @@ $('#daConnect').onclick = () => {
 };
 
 $('#saveBase').onclick = async () => {
-  const body = {};
+  const body = { goalId: selGoal };
   for (const inp of $$('[data-base]')) body[inp.dataset.base] = Number(inp.value) || 0;
   render(await api('/api/baselines', body));
   flash('Сохранено');
@@ -369,7 +455,7 @@ $('#saveBase').onclick = async () => {
 
 $('#manAdd').onclick = async () => {
   try {
-    render(await api('/api/manual', { amount: Number($('#manAmount').value), note: $('#manNote').value }));
+    render(await api('/api/manual', { amount: Number($('#manAmount').value), note: $('#manNote').value, goalId: selGoal }));
     $('#manAmount').value = ''; $('#manNote').value = '';
     flash('Добавлено');
   } catch (e) { flash(e.message, true); }
@@ -390,7 +476,7 @@ $('#saveRates').onclick = async () => {
 };
 
 $('#testBtn').onclick = async () => {
-  await api('/api/test', { amount: Number($('#testAmount').value) || 500 });
+  await api('/api/test', { amount: Number($('#testAmount').value) || 500, goalId: selGoal });
   flash('Тестовый донат отправлен');
 };
 

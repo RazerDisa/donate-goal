@@ -149,7 +149,7 @@
 
   // --- Живой режим ---
   function connect() {
-    const es = new EventSource('/events');
+    const es = new EventSource('/events' + (params.get('goal') ? '?goal=' + encodeURIComponent(params.get('goal')) : ''));
     es.addEventListener('state', (e) => apply(JSON.parse(e.data), false));
     es.addEventListener('donation', (e) => apply(JSON.parse(e.data), true));
     // Свои дизайны изменились в панели — перечитываем и перерисовываем

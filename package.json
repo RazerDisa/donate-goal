@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "app": "electron .",
-    "test": "node test/smoke.js && node test/donatex.js",
+    "test": "node test/smoke.js && node test/donatex.js && node test/goals.js",
     "dist": "electron-builder --win --x64 --publish never"
   },
   "engines": {

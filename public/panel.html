@@ -98,6 +98,17 @@
   .pill { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: #2a2b4a; }
   .pill.donationalerts { background: #f57c00; } .pill.donatepay { background: #1e88e5; } .pill.donatex { background: #8e24aa; }
   .copy { display: flex; gap: 8px; } .copy input { flex: 1; }
+  .goal-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .goal-tab { min-width: 170px; max-width: 260px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: #11122a; cursor: pointer; text-align: left; color: #fff; font-weight: 500; }
+  .goal-tab:hover { border-color: #5a5d99; filter: none; }
+  .goal-tab.active { border-color: var(--accent2); background: #1d1b3d; }
+  .goal-tab .t { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .goal-tab .m { display: block; color: var(--muted); font-size: 12px; margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .goal-tab .bar { height: 6px; }
+  .goal-tab.add { display: flex; align-items: center; justify-content: center; border-style: dashed; color: var(--muted); min-width: 140px; }
+  button.danger { color: #ef9a9a; border-color: rgba(239,83,80,.4); }
+  select.goal-sel { padding: 4px 8px; font-size: 13px; width: auto; max-width: 160px; }
+  .tag { display: inline-block; background: rgba(124,77,255,.25); border-radius: 6px; padding: 0 6px; margin-right: 4px; font-size: 12px; }
   #flash { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: #2e7d32; padding: 10px 18px; border-radius: 10px; font-weight: 600; transition: transform .3s; z-index: 10; }
   #flash.show { transform: translateX(-50%); }
   #flash.err { background: #c62828; }
@@ -115,16 +126,22 @@
 
 <main>
   <section>
-    <h2>🎯 Цель сбора</h2>
+    <h2>🎯 Сборы <small>можно вести несколько сборов сразу: донат попадает в сбор по метке в сообщении</small></h2>
+    <div class="goal-tabs" id="goalTabs"></div>
     <div class="grid2">
-      <label>Название<input type="text" id="g_title"></label>
+      <label>Название<input type="text" id="g_title" maxlength="80"></label>
       <label>Сумма цели<input type="number" id="g_target" min="1"></label>
-      <label>Валюта цели
+      <label>Валюта (общая для всех сборов)
         <select id="g_currency"><option>RUB</option><option>USD</option><option>EUR</option><option>KZT</option><option>UAH</option><option>BYN</option></select>
       </label>
       <label>Считать донаты начиная с<input type="datetime-local" id="g_startAt"></label>
     </div>
+    <label id="tagsField" style="margin-top:14px">Метки в сообщении доната (через запятую)
+      <input type="text" id="g_tags" placeholder="#камера, cam">
+    </label>
+    <p class="hint" id="tagsHint"></p>
     <div class="checks">
+      <span class="hint" style="margin:0">На оверлее показывать (для всех сборов):</span>
       <label class="check"><input type="checkbox" id="g_showTitle"> Название</label>
       <label class="check"><input type="checkbox" id="g_showAmount"> Сумма</label>
       <label class="check"><input type="checkbox" id="g_showPercent"> Проценты</label>
@@ -133,8 +150,9 @@
       <label class="check">Цвет текста <input type="color" id="g_textColor"></label>
     </div>
     <div class="row">
-      <button id="saveGoal">Сохранить цель</button>
-      <button class="ghost" id="startNow">Начать новый сбор с текущего момента</button>
+      <button id="saveGoal">Сохранить сбор</button>
+      <button class="ghost" id="startNow">Начать сбор заново с текущего момента</button>
+      <button class="ghost danger" id="deleteGoal">Удалить сбор</button>
     </div>
     <p class="hint">В сумму попадают донаты со всех подключённых сервисов, пришедшие после даты начала. Если сбор на каком-то сервисе начался раньше, укажите уже собранную там сумму в блоке «Корректировки».</p>
   </section>
@@ -255,7 +273,7 @@
   </section>
 
   <section>
-    <h2>➕ Корректировки</h2>
+    <h2>➕ Корректировки <small id="corrGoal"></small></h2>
     <div class="grid2">
       <div>
         <b>Уже собрано на сервисах до запуска</b>
@@ -282,7 +300,7 @@
 
   <section>
     <h2>📜 Последние донаты</h2>
-    <table><thead><tr><th>Время</th><th>Сервис</th><th>Имя</th><th>Сообщение</th><th style="text-align:right">Сумма</th></tr></thead><tbody id="recent"></tbody></table>
+    <table><thead><tr><th>Время</th><th>Сервис</th><th>Имя</th><th>Сообщение</th><th>Сбор</th><th style="text-align:right">Сумма</th></tr></thead><tbody id="recent"></tbody></table>
   </section>
 
   <section>
