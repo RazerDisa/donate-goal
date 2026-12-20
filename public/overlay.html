@@ -9,15 +9,25 @@
   <link rel="icon" href="/static/favicon.png">
 </head>
 <body>
-  <div id="stage">
-    <div id="graphic"></div>
-    <div id="info">
-      <div class="title"></div>
-      <div class="amount"><span class="current">0</span> <span class="target"></span></div>
-      <div class="percent"></div>
-      <div class="breakdown"></div>
+  <div id="pages">
+    <div class="page" id="barPage">
+      <div id="stage">
+        <div id="graphic"></div>
+        <div id="info">
+          <div class="title"></div>
+          <div class="amount"><span class="current">0</span> <span class="target"></span></div>
+          <div class="percent"></div>
+          <div class="breakdown"></div>
+        </div>
+        <div id="toast"></div>
+      </div>
     </div>
-    <div id="toast"></div>
+    <div class="page off" id="topPage">
+      <div class="top-wrap">
+        <div class="top-head"><span class="top-title">🏆 Топ донатеров</span><span class="top-sub"></span></div>
+        <ol class="top-list"></ol>
+      </div>
+    </div>
   </div>
 
   <script src="/static/designs/_util.js"></script>

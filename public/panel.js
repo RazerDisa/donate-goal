@@ -5,6 +5,29 @@ let selGoal = 'main'; // выбранный в панели сбор
 const curGoal = () => S.goals.find((g) => g.id === selGoal) || S.goals[0];
 const overlayUrlFor = (id) => S.urls.overlay + (id === 'main' ? '' : `?goal=${id}`);
 
+/* ---------- Вкладки ---------- */
+const TABS = ['home', 'designs', 'custom', 'settings'];
+let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+
+// iframe загружается, только пока открыта его вкладка: скрытые превью не тратят процессор
+function setFrame(frame, src) {
+  if (src !== undefined) frame.dataset.src = src;
+  const visible = frame.closest('.tab')?.dataset.tab === tab;
+  const want = visible ? frame.dataset.src : 'about:blank';
+  if (want && frame.getAttribute('src') !== want) frame.setAttribute('src', want);
+}
+
+function setTab(name) {
+  tab = TABS.includes(name) ? name : 'home';
+  $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
+  $$('iframe[data-src]').forEach((f) => setFrame(f));
+  if (location.hash.slice(1) !== tab) history.replaceState(null, '', '#' + tab);
+}
+$$('#tabs button').forEach((b) => (b.onclick = () => { setTab(b.dataset.tab); scrollTo(0, 0); }));
+window.addEventListener('hashchange', () => setTab(location.hash.slice(1)));
+setTab(tab);
+
 async function api(path, body, method = body ? 'POST' : 'GET') {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json();
@@ -32,13 +55,13 @@ function render(state, { full = false } = {}) {
   if (!S.goals.some((x) => x.id === selGoal)) { selGoal = 'main'; full = true; }
   const g = curGoal();
   const total = g.summary.total;
-  renderGoalTabs();
-  $('#sumTitle').textContent = g.title;
-  $('#sumNums').textContent = `${fmt(total)} / ${fmt(g.target)} · ${Math.floor((total / g.target) * 100)}%`;
-  $('#sumBar').style.width = Math.min(100, (total / g.target) * 100) + '%';
+  renderGoalCards();
+  $$('.goal-picker').forEach(renderGoalPicker);
+  renderTopTable(g);
 
   if (full) {
     const main = S.goal;
+    $('#editTitle').textContent = `✏️ Сбор «${g.title}»` + (g.isMain ? ' — основной' : '');
     $('#g_title').value = g.title;
     $('#g_target').value = g.target;
     $('#g_currency').value = main.currency;
@@ -51,10 +74,16 @@ function render(state, { full = false } = {}) {
       : 'Донатер пишет метку в сообщении, например «На камеру! <b>#камера</b>». Большие и маленькие буквы не важны, «ё» = «е». Метка без # (например, <b>cam</b>) ищется как отдельное слово. Если в сообщении несколько меток, донат идёт в сбор той, что стоит раньше.';
     for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) $('#g_' + k).checked = main[k] !== false;
     $('#g_textColor').value = main.textColor || '#ffffff';
+    $('#g_showTop').checked = main.showTop !== false;
+    $('#g_topInterval').value = main.topInterval || 60;
+    $('#g_topScope').value = main.topScope === 'all' ? 'all' : 'goal';
     $('#corrGoal').textContent = `для сбора «${g.title}»`;
+    $('#obsGoal').textContent = `для сбора «${g.title}»`;
     $('#overlayUrl').value = overlayUrlFor(g.id);
-    const src = '/overlay?bg' + (g.id === 'main' ? '' : `&goal=${g.id}`);
-    if ($('#livePreview').getAttribute('src') !== src) $('#livePreview').setAttribute('src', src);
+    const q = g.id === 'main' ? '' : `&goal=${g.id}`;
+    setFrame($('#livePreview'), '/overlay?bg' + q);
+    setFrame($('#topPreview'), '/overlay?bg&view=top' + q);
+    $('#topUrl').textContent = overlayUrlFor(g.id) + (g.id === 'main' ? '?' : '&') + 'view=top';
 
     for (const box of $$('.svc')) {
       const cfg = S.services[box.dataset.svc];
@@ -120,33 +149,89 @@ function render(state, { full = false } = {}) {
   }
 }
 
-function renderGoalTabs() {
-  const box = $('#goalTabs');
+function selectGoal(id) {
+  selGoal = id;
+  render(S, { full: true });
+}
+
+async function createGoal() {
+  try {
+    const st = await api('/api/goals', { title: 'Новый сбор', target: 10000 });
+    selGoal = st.createdGoal;
+    setTab('home');
+    render(st, { full: true });
+    $('#g_title').focus();
+    $('#g_title').select();
+    flash('Сбор создан: задайте название и метки');
+  } catch (e) { flash(e.message, true); }
+}
+
+function renderGoalCards() {
+  const box = $('#goalCards');
+  box.innerHTML = '';
+  for (const g of S.goals) {
+    const card = document.createElement('div');
+    card.className = 'goal-card' + (g.id === selGoal ? ' active' : '');
+    const total = g.summary.total;
+    const pct = Math.floor((total / g.target) * 100);
+    card.innerHTML = `<div class="t"></div><div class="pct"></div><div class="money"><span></span> <small></small></div>
+      <div class="bar"><div></div></div>
+      <div class="meta"><span class="tags"></span><button class="ghost small">Ссылка OBS</button></div>`;
+    $('.t', card).textContent = (g.isMain ? '⭐ ' : '') + g.title;
+    $('.pct', card).textContent = pct + '%';
+    $('.money span', card).textContent = fmt(total);
+    $('.money small', card).textContent = 'из ' + fmt(g.target);
+    $('.bar > div', card).style.width = Math.min(100, pct) + '%';
+    $('.tags', card).textContent = g.isMain ? 'донаты без метки' : (g.tags.join(' ') || '⚠ нет меток');
+    $('.meta button', card).onclick = (e) => {
+      e.stopPropagation();
+      navigator.clipboard.writeText(overlayUrlFor(g.id)).then(() => flash(`Ссылка для «${g.title}» скопирована`));
+    };
+    card.onclick = () => selectGoal(g.id);
+    box.appendChild(card);
+  }
+  const add = document.createElement('div');
+  add.className = 'goal-card add';
+  add.innerHTML = '<b>+</b>Новый сбор';
+  add.onclick = createGoal;
+  box.appendChild(add);
+}
+
+// Короткий выбор сбора на вкладках «Дизайны» и «Свой дизайн»
+function renderGoalPicker(box) {
   box.innerHTML = '';
   for (const g of S.goals) {
     const b = document.createElement('button');
-    b.className = 'goal-tab' + (g.id === selGoal ? ' active' : '');
-    const pct = Math.min(100, (g.summary.total / g.target) * 100);
-    b.innerHTML = '<span class="t"></span><span class="m"></span><div class="bar"><div></div></div>';
-    $('.t', b).textContent = (g.isMain ? '⭐ ' : '') + g.title;
-    $('.m', b).textContent = `${fmt(g.summary.total)} из ${fmt(g.target)} · ` + (g.isMain ? 'без метки' : (g.tags.join(' ') || 'нет меток!'));
-    $('.bar > div', b).style.width = pct + '%';
-    b.onclick = () => { selGoal = g.id; render(S, { full: true }); };
+    b.className = g.id === selGoal ? 'active' : '';
+    b.textContent = (g.isMain ? '⭐ ' : '') + g.title;
+    b.onclick = () => selectGoal(g.id);
     box.appendChild(b);
   }
-  const add = document.createElement('button');
-  add.className = 'goal-tab add';
-  add.textContent = '+ Новый сбор';
-  add.onclick = async () => {
-    try {
-      const st = await api('/api/goals', { title: 'Новый сбор', target: 10000 });
-      selGoal = st.createdGoal;
-      render(st, { full: true });
-      $('#g_title').select();
-      flash('Сбор создан: задайте название и метки');
-    } catch (e) { flash(e.message, true); }
-  };
-  box.appendChild(add);
+}
+
+function renderTopTable(g) {
+  const box = $('#topTable');
+  box.innerHTML = '';
+  $('#topGoal').textContent = S.goal.topScope === 'all' ? 'по всем сборам' : `сбора «${g.title}»`;
+  for (const [i, p] of (g.top || []).entries()) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td class="medal"></td><td class="donor"><b></b><span class="dots"></span></td><td class="hint"></td><td class="num"></td>';
+    tr.children[0].textContent = ['🥇', '🥈', '🥉'][i] || i + 1;
+    $('b', tr).textContent = p.name;
+    for (const svc of p.services) {
+      const dot = document.createElement('i');
+      dot.className = 'dot ' + svc;
+      dot.title = svc;
+      $('.dots', tr).appendChild(dot);
+    }
+    tr.children[2].textContent = p.count > 1 ? `${p.count} доната` : '';
+    tr.children[3].textContent = fmt(p.amount);
+    box.appendChild(tr);
+  }
+  if (!g.top?.length) box.innerHTML = '<tr><td class="hint">Пока нет донатов с именем</td></tr>';
+  $('#topHint').textContent = S.goal.showTop === false
+    ? 'На оверлее топ выключен — включить можно в «Настройках».'
+    : `Оверлей перелистывается между полоской и этим топом каждые ${S.goal.topInterval || 60} с.`;
 }
 
 // Выбор сбора для доната в таблице «Последние донаты»
@@ -193,15 +278,24 @@ function renderRates() {
 
 /* ---------- Галерея дизайнов ---------- */
 function buildGallery() {
-  const box = $('#designs');
-  box.innerHTML = '';
+  $('#designs').innerHTML = '';
+  $('#myDesigns').innerHTML = '';
   for (const d of Object.values(DESIGNS.list)) {
+    $('#designs').appendChild(designCard(d));
+    if (d.custom) $('#myDesigns').appendChild(designCard(d));
+  }
+  $$('.design iframe').forEach((f) => setFrame(f));
+  if (!$('#myDesigns').children.length) $('#myDesigns').innerHTML = '<p class="hint" style="margin:0">Своих дизайнов пока нет: загрузите картинку выше.</p>';
+  if (S) $$('.design').forEach((c) => c.classList.toggle('active', c.dataset.id === curGoal().design));
+}
+
+function designCard(d) {
     const card = document.createElement('div');
     card.className = 'design';
     card.dataset.id = d.id;
     // Версия в адресе, чтобы карточка перерисовалась после правки картинки
     const v = d.def ? encodeURIComponent(d.def.fullUrl + (d.def.emptyUrl || '') + d.def.direction + d.def.layout) : '';
-    card.innerHTML = `<iframe loading="lazy" src="/overlay?design=${d.id}&demo&bg&v=${v}"></iframe><div class="meta"><b></b><span></span></div>`;
+    card.innerHTML = `<iframe loading="lazy"></iframe><div class="meta"><b></b><span></span></div>`;
     $('b', card).textContent = d.name;
     $('span', card).textContent = d.description || '';
     if (d.custom) {
@@ -229,9 +323,8 @@ function buildGallery() {
       render(await api('/api/goal', { goalId: selGoal, design: d.id }));
       flash(`Дизайн «${d.name}» включён для сбора «${curGoal().title}»`);
     };
-    box.appendChild(card);
-  }
-  if (S) $$('.design').forEach((c) => c.classList.toggle('active', c.dataset.id === curGoal().design));
+    setFrame($('iframe', card), `/overlay?design=${d.id}&demo&bg&v=${v}`);
+    return card;
 }
 
 /* ---------- Своя полоска из картинок ---------- */
@@ -357,6 +450,7 @@ function startEdit(def) {
   $('#cu_editing b').textContent = def.name;
   $('#cu_save').textContent = 'Сохранить изменения';
   showSlot('full'); showSlot('empty'); drawPreview();
+  setTab('custom');
   $('#customSection').scrollIntoView({ behavior: 'smooth' });
 }
 $('#cu_cancel').onclick = resetEditor;
@@ -397,16 +491,29 @@ $('#saveGoal').onclick = async () => {
     goalId: selGoal,
     title: $('#g_title').value,
     target: Number($('#g_target').value),
-    currency: $('#g_currency').value,
     startAt: new Date($('#g_startAt').value).toISOString(),
-    textColor: $('#g_textColor').value,
   };
   if (selGoal !== 'main') body.tags = $('#g_tags').value;
-  for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) body[k] = $('#g_' + k).checked;
   try {
     render(await api('/api/goal', body), { full: true });
     if (selGoal !== 'main' && !curGoal().tags.length) flash('Сохранено, но у сбора нет меток: донаты в него не попадут', true);
     else flash('Сбор сохранён');
+  } catch (e) { flash(e.message, true); }
+};
+
+$('#saveOverlay').onclick = async () => {
+  const body = {
+    goalId: 'main',
+    currency: $('#g_currency').value,
+    textColor: $('#g_textColor').value,
+    showTop: $('#g_showTop').checked,
+    topInterval: Number($('#g_topInterval').value) || 60,
+    topScope: $('#g_topScope').value,
+  };
+  for (const k of ['showTitle', 'showAmount', 'showPercent', 'showBreakdown', 'showLastDonation']) body[k] = $('#g_' + k).checked;
+  try {
+    render(await api('/api/goal', body), { full: true });
+    flash('Настройки оверлея сохранены');
   } catch (e) { flash(e.message, true); }
 };
 

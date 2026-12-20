@@ -3,6 +3,8 @@
   const forcedDesign = params.get('design');
   const previewP = params.has('preview') ? Math.max(0, Math.min(1, Number(params.get('preview')))) : null;
   const demo = params.has('demo');
+  // view=top — только топ донатеров, view=bar — только полоска; без параметра страницы сменяются по таймеру
+  const forcedView = ['top', 'bar'].includes(params.get('view')) ? params.get('view') : null;
   if (params.has('bg')) document.body.classList.add('bg-preview');
 
   const SYMBOLS = { RUB: '₽', USD: '$', EUR: '€', KZT: '₸', UAH: '₴', BYN: 'Br', TRY: '₺', PLN: 'zł', BRL: 'R$' };
@@ -73,6 +75,68 @@
     anim = requestAnimationFrame(step);
   }
 
+  /* ---------- Топ донатеров и перелистывание страниц ---------- */
+  const pages = { bar: $('#barPage'), top: $('#topPage') };
+  let view = 'bar', rotTimer = null, rotKey = '', topKey = '';
+
+  function renderTop() {
+    const top = state.top || [];
+    const key = JSON.stringify([top, state.currency, state.title, state.options?.topScope]);
+    if (key === topKey) return;
+    topKey = key;
+    $('.top-sub').textContent = state.options?.topScope === 'all' ? 'по всем сборам' : state.title;
+    const list = $('.top-list');
+    list.innerHTML = '';
+    const max = top[0]?.amount || 1;
+    top.forEach((p, i) => {
+      const li = document.createElement('li');
+      li.className = 'top-row p' + (i + 1);
+      li.style.setProperty('--i', i);
+      li.innerHTML = '<div class="fill"></div><span class="place"></span><span class="name"></span><span class="svc"></span><span class="sum"></span>';
+      li.querySelector('.fill').style.width = Math.max(6, (p.amount / max) * 100) + '%';
+      li.querySelector('.place').textContent = ['🥇', '🥈', '🥉'][i] || String(i + 1);
+      li.querySelector('.name').textContent = p.name;
+      for (const svc of p.services || []) {
+        const dot = document.createElement('i');
+        dot.className = svc;
+        li.querySelector('.svc').appendChild(dot);
+      }
+      li.querySelector('.sum').textContent = money(p.amount);
+      list.appendChild(li);
+    });
+    if (!top.length) {
+      const li = document.createElement('li');
+      li.className = 'top-row';
+      li.style.setProperty('--i', 0);
+      li.innerHTML = '<span class="name" style="opacity:.75">Пока нет донатов</span>';
+      list.appendChild(li);
+    }
+  }
+
+  function showView(next, instant = false) {
+    if (next === view) return;
+    const from = pages[view], to = pages[next];
+    view = next;
+    clearTimeout(showView.t);
+    const rows = next === 'top' ? ' show-rows' : '';
+    if (instant) { from.className = 'page off'; to.className = 'page' + rows; return; }
+    to.className = 'page turn-in' + rows;
+    from.className = 'page turn-out';
+    showView.t = setTimeout(() => { from.className = 'page off'; to.className = 'page' + rows; }, 1000);
+  }
+
+  const canShowTop = () => Boolean(state?.options?.showTop && state.top?.length);
+  function syncRotation(restart = false) {
+    if (forcedView) return showView(forcedView, true);
+    const key = canShowTop() ? String(state.options.topInterval || 60) : '';
+    if (key === rotKey && !restart) return;
+    rotKey = key;
+    clearInterval(rotTimer);
+    rotTimer = null;
+    if (!key) return showView('bar');
+    rotTimer = setInterval(() => showView(view === 'bar' ? 'top' : 'bar'), Number(key) * 1000);
+  }
+
   let toastTimer;
   function toast(d) {
     if (!d || state.options?.showLastDonation === false) return;
@@ -114,6 +178,12 @@
     state = next;
     mountDesign(forcedDesign || state.design);
     renderText();
+    renderTop();
+    if (isDonation && view === 'top' && forcedView !== 'top') {
+      // Новый донат: возвращаемся к полоске, чтобы зрители увидели, как она растёт, и начинаем отсчёт заново
+      showView('bar');
+      syncRotation(true);
+    } else syncRotation();
     animateTo(state.progress, state.total, isDonation ? 2200 : 900);
     if (isDonation) {
       toast(state.lastDonation);
@@ -131,6 +201,13 @@
       total: Math.round(p * 50000), progress: p, design: forcedDesign || 'jug',
       options: { showTitle: true, showAmount: true, showPercent: true, showBreakdown: params.has('breakdown'), showLastDonation: true },
       breakdown: [{ title: 'DonationAlerts', amount: p * 25000 }, { title: 'DonatePay', amount: p * 15000 }, { title: 'DonateX', amount: p * 10000 }],
+      top: [
+        { name: 'Макс', amount: 12500, services: ['donationalerts', 'donatex'] },
+        { name: 'Оля', amount: 8000, services: ['donatepay'] },
+        { name: 'Bob', amount: 5450, services: ['donatex', 'donatepay', 'donationalerts'] },
+        { name: 'Катя', amount: 3500, services: ['donatepay'] },
+        { name: 'Петя', amount: 1500, services: ['donationalerts'] },
+      ],
     });
     if (demo) {
       let p = 0;

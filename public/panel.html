@@ -109,6 +109,46 @@
   button.danger { color: #ef9a9a; border-color: rgba(239,83,80,.4); }
   select.goal-sel { padding: 4px 8px; font-size: 13px; width: auto; max-width: 160px; }
   .tag { display: inline-block; background: rgba(124,77,255,.25); border-radius: 6px; padding: 0 6px; margin-right: 4px; font-size: 12px; }
+
+  /* Вкладки */
+  header nav.tabs { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+  nav.tabs button { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 8px 14px; }
+  nav.tabs button:hover { color: #fff; filter: none; background: #1d1e3a; }
+  nav.tabs button.active { color: #fff; background: #25264a; border-color: var(--line); }
+  .tab { display: none; gap: 20px; }
+  .tab.active { display: grid; }
+  .two { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(300px, 3fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  .corr { display: grid; gap: 18px; }
+  h3.sub { margin: 22px 0 12px; font-size: 16px; }
+  .picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .goal-picker { display: flex; gap: 6px; flex-wrap: wrap; }
+  .goal-picker button { background: #11122a; border: 1px solid var(--line); padding: 5px 12px; font-size: 13px; }
+  .goal-picker button.active { border-color: var(--accent2); background: #2a1b3d; }
+
+  /* Карточки активных сборов */
+  .goal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+  .goal-card { position: relative; padding: 16px; border-radius: 14px; border: 2px solid var(--line); background: #11122a; cursor: pointer; display: grid; gap: 8px; align-content: start; transition: border-color .15s, transform .15s; }
+  .goal-card:hover { border-color: #5a5d99; transform: translateY(-2px); }
+  .goal-card.active { border-color: var(--accent2); background: #1d1b3d; }
+  .goal-card .t { font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 40px; }
+  .goal-card .pct { position: absolute; top: 14px; right: 16px; font-weight: 800; color: #ffd54f; font-size: 17px; }
+  .goal-card .money { font-size: 22px; font-weight: 800; }
+  .goal-card .money small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .goal-card .bar { height: 10px; }
+  .goal-card .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+  .goal-card .meta .tags { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .goal-card.add { place-content: center; justify-items: center; border-style: dashed; color: var(--muted); font-weight: 600; min-height: 130px; }
+  .goal-card.add b { font-size: 26px; line-height: 1; }
+  label > input[type=color] { display: block; margin-top: 4px; width: 90px; height: 39px; padding: 3px; border-radius: 10px; border: 1px solid var(--line); background: #11122a; cursor: pointer; }
+  .designs > p.hint { grid-column: 1 / -1; }
+  .medal { width: 34px; text-align: center; font-size: 18px; }
+  td.donor { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  td.donor b { margin-right: 8px; }
+  #topTable td.hint { white-space: nowrap; margin: 0; }
+  .dots { display: inline-flex; gap: 4px; vertical-align: middle; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #888; }
+  .dot.donationalerts { background: #f57c00; } .dot.donatepay { background: #1e88e5; } .dot.donatex { background: #ab47bc; }
   #flash { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: #2e7d32; padding: 10px 18px; border-radius: 10px; font-weight: 600; transition: transform .3s; z-index: 10; }
   #flash.show { transform: translateX(-50%); }
   #flash.err { background: #c62828; }
@@ -117,53 +157,113 @@
 <body>
 <header>
   <h1>Donate <span>Goal</span></h1>
-  <div class="summary">
-    <div class="nums"><span id="sumTitle">—</span><span id="sumNums">—</span></div>
-    <div class="bar"><div id="sumBar" style="width:0"></div></div>
-  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="home">🏠 Главная</button>
+    <button data-tab="designs">🎨 Дизайны</button>
+    <button data-tab="custom">🖼 Свой дизайн</button>
+    <button data-tab="settings">⚙️ Настройки</button>
+  </nav>
   <button class="ghost small" id="syncBtn">↻ Обновить</button>
 </header>
 
 <main>
+<!-- ================= Главная ================= -->
+<div class="tab" data-tab="home">
   <section>
-    <h2>🎯 Сборы <small>можно вести несколько сборов сразу: донат попадает в сбор по метке в сообщении</small></h2>
-    <div class="goal-tabs" id="goalTabs"></div>
+    <h2>🎯 Активные сборы <small>нажмите на сбор, чтобы настроить его. Донат попадает в сбор по метке в сообщении</small></h2>
+    <div class="goal-cards" id="goalCards"></div>
+  </section>
+
+  <section>
+    <h2 id="editTitle">✏️ Сбор</h2>
     <div class="grid2">
       <label>Название<input type="text" id="g_title" maxlength="80"></label>
       <label>Сумма цели<input type="number" id="g_target" min="1"></label>
-      <label>Валюта (общая для всех сборов)
-        <select id="g_currency"><option>RUB</option><option>USD</option><option>EUR</option><option>KZT</option><option>UAH</option><option>BYN</option></select>
-      </label>
       <label>Считать донаты начиная с<input type="datetime-local" id="g_startAt"></label>
     </div>
     <label id="tagsField" style="margin-top:14px">Метки в сообщении доната (через запятую)
       <input type="text" id="g_tags" placeholder="#камера, cam">
     </label>
     <p class="hint" id="tagsHint"></p>
-    <div class="checks">
-      <span class="hint" style="margin:0">На оверлее показывать (для всех сборов):</span>
-      <label class="check"><input type="checkbox" id="g_showTitle"> Название</label>
-      <label class="check"><input type="checkbox" id="g_showAmount"> Сумма</label>
-      <label class="check"><input type="checkbox" id="g_showPercent"> Проценты</label>
-      <label class="check"><input type="checkbox" id="g_showBreakdown"> Разбивка по сервисам</label>
-      <label class="check"><input type="checkbox" id="g_showLastDonation"> Всплывашка нового доната</label>
-      <label class="check">Цвет текста <input type="color" id="g_textColor"></label>
-    </div>
     <div class="row">
       <button id="saveGoal">Сохранить сбор</button>
       <button class="ghost" id="startNow">Начать сбор заново с текущего момента</button>
       <button class="ghost danger" id="deleteGoal">Удалить сбор</button>
     </div>
-    <p class="hint">В сумму попадают донаты со всех подключённых сервисов, пришедшие после даты начала. Если сбор на каком-то сервисе начался раньше, укажите уже собранную там сумму в блоке «Корректировки».</p>
+    <p class="hint">В сумму попадают донаты со всех подключённых сервисов, пришедшие после даты начала. Если сбор на каком-то сервисе начался раньше, укажите уже собранную там сумму в блоке «Корректировки». Дизайн сбора выбирается на вкладке «Дизайны», вид оверлея — в «Настройках».</p>
   </section>
 
   <section>
-    <h2>🎨 Дизайн полоски <small>нажмите на вариант, чтобы выбрать: оверлей на стриме сменится сразу</small></h2>
-    <div class="designs" id="designs"></div>
+    <h2>📺 Для OBS <small id="obsGoal"></small></h2>
+    <div class="preview-wrap">
+      <iframe class="preview" id="livePreview"></iframe>
+      <div style="display:grid; gap:12px">
+        <label>Ссылка для Browser Source
+          <div class="copy"><input type="text" id="overlayUrl" readonly><button class="small" data-copy="overlayUrl">Копировать</button></div>
+        </label>
+        <p class="hint" style="margin:0">OBS → Источники → «+» → <b>Браузер</b> → вставьте ссылку. Размер: <b>640×300</b> (горизонтальные дизайны можно растянуть до 1280×300). Фон прозрачный. У каждого сбора своя ссылка.</p>
+        <div class="row" style="margin:0">
+          <input type="number" id="testAmount" value="1000" style="width:110px">
+          <button class="pink" id="testBtn">Тестовый донат</button>
+        </div>
+        <p class="hint" style="margin:0">Тестовый донат проигрывает анимацию на оверлее, в сумму сбора он не идёт.</p>
+      </div>
+    </div>
   </section>
 
+  <div class="two">
+    <section>
+      <h2>🏆 Топ донатеров <small id="topGoal"></small></h2>
+      <table><tbody id="topTable"></tbody></table>
+      <p class="hint" id="topHint"></p>
+    </section>
+    <section>
+      <h2>➕ Корректировки <small id="corrGoal"></small></h2>
+    <div class="corr">
+      <div>
+        <b>Уже собрано на сервисах до запуска</b>
+        <p class="hint">Например, сбор на DonationAlerts идёт уже неделю, а приложение вы запустили только сейчас.</p>
+        <div class="grid2" style="margin-top:10px">
+          <label>DonationAlerts<input type="number" data-base="donationalerts"></label>
+          <label>DonatePay<input type="number" data-base="donatepay"></label>
+          <label>DonateX<input type="number" data-base="donatex"></label>
+        </div>
+        <div class="row"><button id="saveBase">Сохранить</button></div>
+      </div>
+      <div>
+        <b>Добавить вручную</b>
+        <p class="hint">Перевод на карту, донат с другого сервиса и т.п. Сумма указывается в валюте цели.</p>
+        <div class="row">
+          <input type="number" id="manAmount" placeholder="Сумма" style="width:120px">
+          <input type="text" id="manNote" placeholder="Комментарий / имя" style="flex:1; width:auto">
+          <button id="manAdd">Добавить</button>
+        </div>
+        <table style="margin-top:10px"><tbody id="manList"></tbody></table>
+      </div>
+    </div>
+    </section>
+  </div>
+
+  <section>
+    <h2>📜 Последние донаты</h2>
+    <table><thead><tr><th>Время</th><th>Сервис</th><th>Имя</th><th>Сообщение</th><th>Сбор</th><th style="text-align:right">Сумма</th></tr></thead><tbody id="recent"></tbody></table>
+  </section>
+</div>
+
+<!-- ================= Дизайны ================= -->
+<div class="tab" data-tab="designs">
+  <section>
+    <h2>🎨 Дизайн полоски <small>нажмите на вариант, чтобы выбрать: оверлей на стриме сменится сразу</small></h2>
+    <div class="picker"><span class="hint" style="margin:0">Для сбора:</span><span class="goal-picker"></span></div>
+    <div class="designs" id="designs"></div>
+  </section>
+</div>
+
+<!-- ================= Свой дизайн ================= -->
+<div class="tab" data-tab="custom">
   <section id="customSection">
     <h2>🖼 Своя полоска из картинок <small>загрузите картинку, и она будет заполняться по мере сбора</small></h2>
+    <div class="picker"><span class="hint" style="margin:0">После сохранения включится для сбора:</span><span class="goal-picker"></span></div>
     <div class="cu-editor">
       <div class="cu-form">
         <div id="cu_editing" class="cu-editing" hidden>Редактирование: <b></b> <button class="ghost small" id="cu_cancel">Отменить</button></div>
@@ -202,23 +302,47 @@
       </div>
     </div>
   </section>
-
   <section>
-    <h2>📺 Для OBS</h2>
-    <div class="preview-wrap">
-      <iframe class="preview" id="livePreview" src="/overlay?bg"></iframe>
-      <div style="display:grid; gap:12px">
-        <label>Ссылка для Browser Source
-          <div class="copy"><input type="text" id="overlayUrl" readonly><button class="small" data-copy="overlayUrl">Копировать</button></div>
-        </label>
-        <p class="hint" style="margin:0">OBS → Источники → «+» → <b>Браузер</b> → вставьте ссылку. Размер: <b>640×300</b> (горизонтальные дизайны можно растянуть до 1280×300). Фон прозрачный.</p>
-        <div class="row" style="margin:0">
-          <input type="number" id="testAmount" value="1000" style="width:110px">
-          <button class="pink" id="testBtn">Тестовый донат</button>
-        </div>
-        <p class="hint" style="margin:0">Тестовый донат проигрывает анимацию на оверлее, в сумму сбора он не идёт.</p>
-      </div>
+    <h2>📁 Мои дизайны <small>✎ — изменить, ✕ — удалить. Выбрать дизайн для сбора можно и здесь, и на вкладке «Дизайны»</small></h2>
+    <div class="designs" id="myDesigns"></div>
+  </section>
+</div>
+
+<!-- ================= Настройки ================= -->
+<div class="tab" data-tab="settings">
+  <section>
+    <h2>📺 Оверлей <small>общие настройки для всех сборов</small></h2>
+    <div class="grid2">
+      <label>Валюта сборов
+        <select id="g_currency"><option>RUB</option><option>USD</option><option>EUR</option><option>KZT</option><option>UAH</option><option>BYN</option></select>
+      </label>
+      <label>Цвет текста<input type="color" id="g_textColor"></label>
     </div>
+    <div class="checks">
+      <span class="hint" style="margin:0">Показывать на полоске:</span>
+      <label class="check"><input type="checkbox" id="g_showTitle"> Название</label>
+      <label class="check"><input type="checkbox" id="g_showAmount"> Сумма</label>
+      <label class="check"><input type="checkbox" id="g_showPercent"> Проценты</label>
+      <label class="check"><input type="checkbox" id="g_showBreakdown"> Разбивка по сервисам</label>
+      <label class="check"><input type="checkbox" id="g_showLastDonation"> Всплывашка нового доната</label>
+    </div>
+
+    <h3 class="sub">🏆 Топ донатеров на оверлее</h3>
+    <div class="preview-wrap">
+      <div style="display:grid; gap:12px; align-content:start">
+        <label class="check"><input type="checkbox" id="g_showTop"> Перелистывать оверлей: полоска ⇄ топ-5 донатеров</label>
+        <div class="grid2">
+          <label>Менять страницу каждые, секунд<input type="number" id="g_topInterval" min="10" max="600" step="5"></label>
+          <label>Кого считать
+            <select id="g_topScope"><option value="goal">Донаты этого сбора</option><option value="all">Донаты всех сборов</option></select>
+          </label>
+        </div>
+        <p class="hint" style="margin:0">Суммы одного донатера со всех площадок складываются: человек узнаётся по имени (большие и маленькие буквы, «ё»/«е» и @ в начале не важны). Анонимные донаты в топ не попадают. Когда приходит новый донат, оверлей сразу возвращается к полоске.</p>
+        <p class="hint" style="margin:0">Нужен только топ отдельным источником? Добавьте к ссылке <code>view=top</code>, например <code id="topUrl"></code></p>
+      </div>
+      <iframe class="preview" id="topPreview"></iframe>
+    </div>
+    <div class="row"><button id="saveOverlay">Сохранить настройки оверлея</button></div>
   </section>
 
   <section>
@@ -273,41 +397,11 @@
   </section>
 
   <section>
-    <h2>➕ Корректировки <small id="corrGoal"></small></h2>
-    <div class="grid2">
-      <div>
-        <b>Уже собрано на сервисах до запуска</b>
-        <p class="hint">Например, сбор на DonationAlerts идёт уже неделю, а приложение вы запустили только сейчас.</p>
-        <div class="grid2" style="margin-top:10px">
-          <label>DonationAlerts<input type="number" data-base="donationalerts"></label>
-          <label>DonatePay<input type="number" data-base="donatepay"></label>
-          <label>DonateX<input type="number" data-base="donatex"></label>
-        </div>
-        <div class="row"><button id="saveBase">Сохранить</button></div>
-      </div>
-      <div>
-        <b>Добавить вручную</b>
-        <p class="hint">Перевод на карту, донат с другого сервиса и т.п. Сумма указывается в валюте цели.</p>
-        <div class="row">
-          <input type="number" id="manAmount" placeholder="Сумма" style="width:120px">
-          <input type="text" id="manNote" placeholder="Комментарий / имя" style="flex:1; width:auto">
-          <button id="manAdd">Добавить</button>
-        </div>
-        <table style="margin-top:10px"><tbody id="manList"></tbody></table>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <h2>📜 Последние донаты</h2>
-    <table><thead><tr><th>Время</th><th>Сервис</th><th>Имя</th><th>Сообщение</th><th>Сбор</th><th style="text-align:right">Сумма</th></tr></thead><tbody id="recent"></tbody></table>
-  </section>
-
-  <section>
     <h2>💱 Курсы валют <small>сколько рублей стоит 1 единица валюты</small></h2>
     <div class="grid2" id="rates"></div>
     <div class="row"><input type="text" id="newRate" placeholder="Код, например GBP" style="width:180px"><button class="ghost" id="addRate">Добавить валюту</button><button id="saveRates">Сохранить курсы</button></div>
   </section>
+</div>
 </main>
 <div id="flash"></div>
 
