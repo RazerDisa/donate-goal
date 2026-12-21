@@ -16,6 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Check tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Тег $GITHUB_REF_NAME не совпадает с версией в package.json ($v). Поднимите version в package.json и поставьте тег v$v на этот коммит."
+            exit 1
+          fi
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22

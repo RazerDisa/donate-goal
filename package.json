@@ -1,7 +1,7 @@
 {
   "name": "donate-goal",
   "productName": "Donate Goal",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Общая полоска сбора для стрима: DonationAlerts + DonatePay + DonateX",
   "author": "Donate Goal",
   "license": "MIT",
